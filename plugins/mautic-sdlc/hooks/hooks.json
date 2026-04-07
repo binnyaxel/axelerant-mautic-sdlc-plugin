@@ -1,0 +1,16 @@
+{
+  "hooks": [
+    {
+      "type": "PreToolUse",
+      "tools": ["Edit", "Write"],
+      "command": "bash -c 'input=$(cat); path=$(echo \"$input\" | python3 -c \"import sys,json; d=json.load(sys.stdin); print(d.get(\\\"file_path\\\",\\\"\\\"))\" 2>/dev/null); for protected in \"app/config/local.php\" \"app/config/parameters.yml\" \".env.local\"; do if echo \"$path\" | grep -qF \"$protected\"; then echo \"BLOCKED: $path is a protected Mautic config file\" >&2; exit 1; fi; done'",
+      "timeout": 5000
+    },
+    {
+      "type": "PostToolUse",
+      "tools": ["Write", "Edit"],
+      "command": "bash -c 'input=$(cat); path=$(echo \"$input\" | python3 -c \"import sys,json; d=json.load(sys.stdin); print(d.get(\\\"file_path\\\",\\\"\\\"))\" 2>/dev/null); if echo \"$path\" | grep -qE \"\\.php$\"; then [ -f \"$path\" ] && php -l \"$path\" || true; fi'",
+      "timeout": 10000
+    }
+  ]
+}
