@@ -1,0 +1,37 @@
+##
+## mautic-claude.yml — Mautic SDLC Plugin project configuration
+## Copy this file to your Mautic project root and fill in all TODO values.
+## Run /onboarding to auto-fill most values.
+##
+
+project:
+  name: "TODO: Your Mautic Project Name"          # e.g. "ACME Mautic"
+  mautic_version: "TODO: e.g. 5.1.0"
+  php_version: "TODO: e.g. 8.2"
+
+local_dev:
+  base_url: "TODO: http://localhost:8000"          # Mautic local URL for E2E tests
+  cli: "bin/console"                               # Never change — this is the Mautic CLI
+  quality_command: "composer grumphp run"          # GrumPHP quality gate command
+
+plugin:
+  namespace_prefix: "MauticPlugin"                 # Never change
+  bundle_prefix: "Mautic"                          # Never change
+
+protected_files:
+  - "app/config/local.php"
+  - "app/config/parameters.yml"
+  - ".env.local"
+
+playwright:
+  test_dir: "tests/e2e"                            # Relative path to Playwright test files
+  base_url_env_var: "MAUTIC_BASE_URL"              # Env var that sets base URL for Playwright
+
+github:
+  owner: "TODO: your-github-org-or-username"       # e.g. "axelerant"
+  repo: "TODO: your-repo-name"                     # e.g. "mautic-project"
+
+jira:
+  cloud_id: "TODO: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"   # From https://your-org.atlassian.net/_edge/tenant_info
+  project_key: "TODO: MAU"                                  # e.g. MAU, MAUTIC, PROJ
+  board_url: "TODO: https://your-org.atlassian.net/jira/software/projects/MAU/boards"

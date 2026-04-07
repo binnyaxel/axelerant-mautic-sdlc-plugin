@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+env:
+  MAUTIC_DB_HOST: 127.0.0.1
+  MAUTIC_DB_PORT: 3306
+  MAUTIC_DB_NAME: mautic_test
+  MAUTIC_DB_USER: mautic
+  MAUTIC_DB_PASSWORD: mautic
+  MAUTIC_BASE_URL: http://localhost:8000
+  APP_ENV: test
+  APP_DEBUG: 0
+
+jobs:
+  ci:
+    name: Mautic Plugin CI
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: mautic_test
+          MYSQL_USER: mautic
+          MYSQL_PASSWORD: mautic
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, ctype, iconv, pdo_mysql, intl, zip, gd
+          coverage: none
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install PHP dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Security audit
+        run: composer audit
+
+      - name: PHP lint — changed files
+        run: |
+          git diff --name-only origin/main...HEAD | grep '\.php$' | xargs -r -I{} php -l {}
+
+      - name: GrumPHP quality gate
+        run: composer grumphp run
+
+      - name: Clear Mautic cache
+        run: bin/console cache:clear --env=test
+
+      - name: Validate Doctrine schema
+        run: bin/console doctrine:schema:validate --env=test
+
+      - name: Run PHPUnit tests
+        run: ./vendor/bin/phpunit MauticPlugin/ --testdox --colors=always
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Node dependencies
+        run: npm ci
+        if: ${{ hashFiles('package.json') != '' }}
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+        if: ${{ hashFiles('package.json') != '' }}
+
+      - name: Run Playwright E2E tests
+        run: npx playwright test --reporter=line
+        if: ${{ hashFiles('package.json') != '' }}
+        env:
+          MAUTIC_BASE_URL: ${{ env.MAUTIC_BASE_URL }}
+
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            tests/e2e/screenshots/
+            playwright-report/
+            test-results/
+          retention-days: 14

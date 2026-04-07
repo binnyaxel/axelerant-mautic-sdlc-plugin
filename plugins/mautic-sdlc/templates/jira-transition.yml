@@ -1,0 +1,104 @@
+name: Jira — Transition on Merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  transition-jira:
+    name: Transition Jira ticket to Done
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.merged == true
+
+    steps:
+      - name: Extract Jira ticket key from branch name
+        id: extract-ticket
+        run: |
+          BRANCH="${{ github.event.pull_request.head.ref }}"
+          # Match pattern: MAU-123 or MAU-123/ or MAU-123-
+          TICKET=$(echo "$BRANCH" | grep -oE '[A-Z]+-[0-9]+' | head -1)
+          if [ -z "$TICKET" ]; then
+            echo "No Jira ticket key found in branch: $BRANCH"
+            exit 0
+          fi
+          echo "ticket=$TICKET" >> "$GITHUB_OUTPUT"
+          echo "Found ticket: $TICKET"
+
+      - name: Get available transitions
+        id: get-transitions
+        if: steps.extract-ticket.outputs.ticket != ''
+        run: |
+          TICKET="${{ steps.extract-ticket.outputs.ticket }}"
+          RESPONSE=$(curl -s -u "${{ secrets.JIRA_USER_EMAIL }}:${{ secrets.JIRA_API_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            "${{ secrets.JIRA_BASE_URL }}/rest/api/3/issue/${TICKET}/transitions")
+          echo "$RESPONSE"
+          # Extract the "Done" transition ID
+          DONE_ID=$(echo "$RESPONSE" | python3 -c "
+          import sys, json
+          data = json.load(sys.stdin)
+          for t in data.get('transitions', []):
+              if t['name'].lower() in ['done', 'closed', 'resolved']:
+                  print(t['id'])
+                  break
+          " 2>/dev/null)
+          echo "transition_id=$DONE_ID" >> "$GITHUB_OUTPUT"
+          echo "Done transition ID: $DONE_ID"
+
+      - name: Transition ticket to Done
+        if: >
+          steps.extract-ticket.outputs.ticket != '' &&
+          steps.get-transitions.outputs.transition_id != ''
+        run: |
+          TICKET="${{ steps.extract-ticket.outputs.ticket }}"
+          TRANSITION_ID="${{ steps.get-transitions.outputs.transition_id }}"
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -u "${{ secrets.JIRA_USER_EMAIL }}:${{ secrets.JIRA_API_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -X POST \
+            -d "{\"transition\":{\"id\":\"${TRANSITION_ID}\"}}" \
+            "${{ secrets.JIRA_BASE_URL }}/rest/api/3/issue/${TICKET}/transitions")
+          echo "Transition HTTP status: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" != "204" ]; then
+            echo "Warning: transition returned status $HTTP_STATUS"
+          fi
+
+      - name: Post completion comment to Jira
+        if: steps.extract-ticket.outputs.ticket != ''
+        run: |
+          TICKET="${{ steps.extract-ticket.outputs.ticket }}"
+          PR_URL="${{ github.event.pull_request.html_url }}"
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          MERGED_BY="${{ github.event.pull_request.merged_by.login }}"
+          COMMENT="{
+            \"body\": {
+              \"type\": \"doc\",
+              \"version\": 1,
+              \"content\": [{
+                \"type\": \"paragraph\",
+                \"content\": [{
+                  \"type\": \"text\",
+                  \"text\": \"PR merged by @${MERGED_BY}: ${PR_TITLE}\\n${PR_URL}\"
+                }]
+              }]
+            }
+          }"
+          curl -s -u "${{ secrets.JIRA_USER_EMAIL }}:${{ secrets.JIRA_API_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -X POST \
+            -d "$COMMENT" \
+            "${{ secrets.JIRA_BASE_URL }}/rest/api/3/issue/${TICKET}/comment"
+          echo "Completion comment posted to $TICKET"
+
+      - name: Notify on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.payload.pull_request.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '⚠️ Jira transition failed. Please manually transition the ticket to Done.'
+            })
