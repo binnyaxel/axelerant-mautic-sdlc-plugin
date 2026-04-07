@@ -1,0 +1,21 @@
+{
+  "name": "mautic-sdlc",
+  "version": "1.0.0",
+  "description": "Spec-first, test-first SDLC automation for Mautic plugin development",
+  "author": "Axelerant",
+  "skills": [
+    "plugins/mautic-sdlc/skills/onboarding",
+    "plugins/mautic-sdlc/skills/spec-writer",
+    "plugins/mautic-sdlc/skills/plugin-manifest-builder",
+    "plugins/mautic-sdlc/skills/plugin-scaffolder",
+    "plugins/mautic-sdlc/skills/test-writer",
+    "plugins/mautic-sdlc/skills/validate",
+    "plugins/mautic-sdlc/skills/code-quality-fixer",
+    "plugins/mautic-sdlc/skills/pr-creator",
+    "plugins/mautic-sdlc/skills/pr-reviewer",
+    "plugins/mautic-sdlc/skills/hotfix",
+    "plugins/mautic-sdlc/skills/work-on-jira-ticket"
+  ],
+  "hooks": "plugins/mautic-sdlc/hooks/hooks.json",
+  "settings": "plugins/mautic-sdlc/settings.json"
+}

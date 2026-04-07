@@ -1,0 +1,13 @@
+{
+  "name": "axelerant-mautic-sdlc",
+  "owner": "Axelerant",
+  "description": "AI-native SDLC automation for Mautic plugins with Jira integration",
+  "plugins": [
+    {
+      "name": "mautic-sdlc",
+      "version": "1.0.0",
+      "location": "./plugins/mautic-sdlc",
+      "capabilities": "Complete SDLC automation: spec → build → test → PR → review for Mautic + Jira"
+    }
+  ]
+}
